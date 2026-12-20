@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Unit tests for src/scripts/scaling.lua and config_store.lua (pure Lua, no game).
+  Unit tests for scaling.lua, spray_tracker.lua and config_store.lua (pure Lua, no game).
 
 .DESCRIPTION
   Needs a `lua` (5.3/5.4) executable on PATH. Without one it prints SKIP and
@@ -43,26 +43,44 @@ eq(S.sanitizeMultiplier(0.5), 1, "below 1 -> vanilla")
 eq(S.sanitizeMultiplier(1e6), 100, "clamped high")
 eq(S.sanitizeMultiplier(0/0), 1, "NaN -> vanilla")
 
--- scaleDelta
-eq(S.scaleDelta(-0.3, 3), -0.1, "loss scaled")
-eq(S.scaleDelta(0.3, 3), 0.3, "gain untouched")
-eq(S.scaleDelta(0, 3), 0, "zero untouched")
-eq(S.scaleDelta(-0.3, 1), -0.3, "vanilla multiplier")
-
 -- scaleSet
 eq(S.scaleSet(90, 60, 3), 80, "drop scaled")
 eq(S.scaleSet(60, 90, 3), 90, "rise untouched")
 eq(S.scaleSet(50, 50, 3), 50, "no change")
 
+-- spray_tracker: only cans with a session are adjusted
+local T = require("spray_tracker")
+local t = T.new(3)
+assert(t:settle("canA", 90) == nil, "no session -> no write")
+assert(not t:isActive("canA"), "inactive before start")
+t:start("canA", 100)
+assert(t:isActive("canA") and not t:isActive("canB"), "only canA active")
+eq(t:settle("canA", 97), 99, "drop 3 -> keep 1")
+eq(t:settle("canA", 96), 98, "next drop measured from written value")
+assert(t:settle("canA", 98) == nil, "no drop -> no write")
+assert(t:settle("canB", 50) == nil, "other can untouched while canA sprays")
+assert(t:settle("canA", 120) == nil, "rise (refill) passes through")
+eq(t:settle("canA", 117), 119, "drop after rise uses new baseline")
+local w, session = t:stop("canA", 116)
+eq(w, 118, "final settle on stop")
+eq(session.start, 100, "session start kept")
+eq(session.refunded, 8, "refund total")
+assert(not t:isActive("canA"), "inactive after stop")
+assert(t:settle("canA", 100) == nil, "no write after stop")
+w, session = t:stop("canA", 90)
+assert(w == nil and session == nil, "stop without session")
+local v = T.new(1)
+v:start("c", 10)
+assert(v:settle("c", 7) == nil, "vanilla multiplier never writes")
+
 -- config_store
 local f = assert(io.open([[$cfgPath]], "w"))
-f:write('return { durationMultiplier = 5, sprayTag = "Item.X", debugLogs = true, probe = false }')
+f:write('return { durationMultiplier = 5, debugLogs = true, probe = false }')
 f:close()
 local C = require("config_store")
 local cfg = C.load()
 assert(cfg.status == "loaded", "status " .. cfg.status)
 eq(cfg.durationMultiplier, 5, "config multiplier")
-assert(cfg.sprayTag == "Item.X", "config tag")
 assert(cfg.debugLogs == true and cfg.probe == false, "flags")
 
 f = assert(io.open([[$cfgPath]], "w")); f:write("return {"); f:close()
@@ -70,7 +88,7 @@ cfg = C.load()
 assert(cfg.status == "invalid", "invalid config status")
 eq(cfg.durationMultiplier, 3, "default multiplier on invalid config")
 
-print("PASS: scaling + config_store")
+print("PASS: scaling + spray_tracker + config_store")
 "@ | Set-Content -Path $testFile -Encoding ASCII
 
 & $lua.Source $testFile

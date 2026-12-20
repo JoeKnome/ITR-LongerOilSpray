@@ -13,7 +13,6 @@ local ConfigStore = {}
 --- debugLogs and probe default to false for end users; the dev config.lua sets them true.
 local HARD_DEFAULTS = {
     durationMultiplier = 3.0,
-    sprayTag = "Item.Equipment.Cleaner.Spray",
     debugLogs = false,
     probe = false,
 }
@@ -45,11 +44,10 @@ end
 
 --- Load and merge config from disk; always returns a complete config table.
 --- Does not enable logging itself; main.lua calls Log.setEnabled(cfg.debugLogs).
---- @return { durationMultiplier: number, sprayTag: string, debugLogs: boolean, probe: boolean, configPath: string, status: "loaded"|"missing"|"invalid" }
+--- @return { durationMultiplier: number, debugLogs: boolean, probe: boolean, configPath: string, status: "loaded"|"missing"|"invalid" }
 function ConfigStore.load()
     local cfg = {
         durationMultiplier = HARD_DEFAULTS.durationMultiplier,
-        sprayTag = HARD_DEFAULTS.sprayTag,
         debugLogs = HARD_DEFAULTS.debugLogs,
         probe = HARD_DEFAULTS.probe,
         configPath = Paths.configFile(),
@@ -61,9 +59,6 @@ function ConfigStore.load()
         cfg.status = "loaded"
         if data.durationMultiplier ~= nil then
             cfg.durationMultiplier = data.durationMultiplier
-        end
-        if type(data.sprayTag) == "string" and data.sprayTag ~= "" then
-            cfg.sprayTag = data.sprayTag
         end
         if data.debugLogs ~= nil then
             cfg.debugLogs = data.debugLogs and true or false
@@ -84,8 +79,8 @@ end
 --- @return nil
 function ConfigStore.logStatus(cfg)
     Log.debug("config %s: %s", cfg.status, tostring(cfg.configPath))
-    Log.debug("durationMultiplier=%.2f sprayTag=%s probe=%s",
-        cfg.durationMultiplier, cfg.sprayTag, tostring(cfg.probe))
+    Log.debug("durationMultiplier=%.2f probe=%s",
+        cfg.durationMultiplier, tostring(cfg.probe))
 end
 
 return ConfigStore

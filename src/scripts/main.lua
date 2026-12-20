@@ -17,8 +17,9 @@ local config = ConfigStore.load()
 Log.setEnabled(config.debugLogs == true)
 ConfigStore.logStatus(config)
 
-local hooked = SprayHooks.install(config)
+-- Spray hooks attach later, when the first can exists (see spray_hooks.lua).
+local watching = SprayHooks.install(config)
 
 -- Always-on load confirmation (the only unconditional print in a normal session).
-Log.always("Longer Oil Spray v%s loaded (%d/3 hooks, %.2fx duration)",
-    VERSION, hooked, config.durationMultiplier)
+Log.always("Longer Oil Spray v%s loaded (%.2fx duration%s)",
+    VERSION, config.durationMultiplier, watching and "" or ", spray watcher FAILED")

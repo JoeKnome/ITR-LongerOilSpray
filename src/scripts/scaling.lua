@@ -31,22 +31,10 @@ function Scaling.sanitizeMultiplier(value)
     return n
 end
 
---- Scale a relative durability change (ChangeDurability / ChangeDurabilityByRatio).
---- Negative deltas (losses) shrink by the multiplier; zero and positive pass through.
---- @param delta number requested change
---- @param multiplier number sanitized multiplier (>= 1)
---- @return number adjusted change
-function Scaling.scaleDelta(delta, multiplier)
-    if delta >= 0 or multiplier <= 1 then
-        return delta
-    end
-    return delta / multiplier
-end
-
---- Scale an absolute durability assignment (SetDurability).
+--- Scale an absolute durability change from one observed value to the next.
 --- If the new value is lower than the current one, only 1/multiplier of the drop is kept.
---- @param current number durability before the call
---- @param target number value the game wants to set
+--- @param current number durability before the change
+--- @param target number durability the game moved to
 --- @param multiplier number sanitized multiplier (>= 1)
 --- @return number adjusted value to set
 function Scaling.scaleSet(current, target, multiplier)

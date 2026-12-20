@@ -19,11 +19,12 @@ Every Lua function, **including `local` helpers**, gets LuaLS (EmmyLua) annotati
 Module-level public API (`function M.foo`) and module tables are documented the same way. Don't skip "obvious" locals. Keep comments accurate when behavior changes, in the same edit.
 
 ```lua
---- Scale a relative durability change. Losses shrink by the multiplier; gains pass through.
---- @param delta number requested change
+--- Scale a durability change. Drops shrink by the multiplier; rises pass through.
+--- @param current number durability before the change
+--- @param target number durability the game moved to
 --- @param multiplier number sanitized multiplier (>= 1)
---- @return number adjusted change
-function Scaling.scaleDelta(delta, multiplier)
+--- @return number adjusted value to set
+function Scaling.scaleSet(current, target, multiplier)
 ```
 
 ## Also

@@ -1,64 +1,140 @@
 --[[
-  Native durability hooks that slow how fast the cleaning oil spray empties.
+  Blueprint hooks that slow how fast the cleaning oil spray empties.
 
-  Research (docs/design.md): the spray's remaining oil is its InventoryItem
-  durability, drained by BP_OilSpray while in use. We pre-hook the native
-  UInventoryItem durability setters and, for the spray's gameplay tag only,
-  shrink any loss by config.durationMultiplier. Every other item passes through.
+  Why not the native durability setters: UE4SS 3.0.1 cannot pass
+  UInventoryItem:ChangeDurability's out param bSuccess to a Lua hook when a
+  Blueprint calls it ("[push_boolproperty] data pointer is nullptr"), so the
+  callback never runs (probe of 2026-12-20, docs/design.md).
 
-  Native (/Script/) hooks exist at startup in UE4SS 3.0.1 and support a pre
-  callback plus a post callback; params are changed with RemoteUnrealParam:set().
+  Instead we hook the spray actor class BP_OilSpray_C:
+    OnUsed      -> start a session for THIS can (keyed by actor identity)
+    ReceiveTick -> for a can with a session, give back (1 - 1/multiplier) of any
+                   durability drop since the last tick
+    OnEndUsed   -> final settle, end the session (trigger released)
+    OnGripRelease -> same, for a can dropped mid-spray (OnEndUsed doesn't fire)
+  Only the can whose own OnUsed fired is adjusted. Other cans, even of the same
+  class or tag, are never written.
 
-  UNVERIFIED until the in-game probe runs:
-    - which of the three functions the spray actually calls
-    - the spray's exact gameplay tag (config.sprayTag)
-    - whether a Change* call reaches SetDurability through the hooked path
-      (the inChange depth guard below prevents double scaling if it does)
+  Blueprint hooks need the UFunction in memory, so they are registered once the
+  first BP_OilSpray_C object exists (NotifyOnNewObject on the native item base,
+  or FindFirstOf at startup for hot reload). Blueprint hooks have no pre
+  callback; all callbacks here run after the function.
 ]]
 
 local Log = require("log")
-local Scaling = require("scaling")
+local SprayTracker = require("spray_tracker")
 
 local SprayHooks = {}
 
---- Native UFunction paths on UInventoryItem.
-local FN_CHANGE = "/Script/IntoTheRadius.InventoryItem:ChangeDurability"
-local FN_CHANGE_RATIO = "/Script/IntoTheRadius.InventoryItem:ChangeDurabilityByRatio"
-local FN_SET = "/Script/IntoTheRadius.InventoryItem:SetDurability"
+--- Blueprint class name of the cleaning oil spray actor.
+--- @type string
+local SPRAY_CLASS = "BP_OilSpray_C"
+
+--- Native base class of world items, used to spot the first spray object.
+--- @type string
+local BASE_ITEM_CLASS = "/Script/IntoTheRadius.RadiusBaseItem"
+
+--- Spray functions we hook, in registration order.
+--- @type string[]
+local HOOKED_FUNCTIONS = { "OnUsed", "OnEndUsed", "OnGripRelease", "ReceiveTick" }
 
 --- Active settings, captured in SprayHooks.install.
---- @type { durationMultiplier: number, sprayTag: string, probe: boolean }|nil
+--- @type { durationMultiplier: number, probe: boolean }|nil
 local settings = nil
 
---- Depth of Change* calls currently executing (guards SetDurability double scaling).
+--- Per-can session state (pure module).
+--- @type SprayTracker|nil
+local tracker = nil
+
+--- Number of cans with an open session (lets ReceiveTick return early).
 --- @type integer
-local inChange = 0
+local activeCount = 0
 
---- Probe rate limiting: key -> { last: number, suppressed: integer }.
---- @type table<string, { last: number, suppressed: integer }>
-local probeSeen = {}
+--- Per-session tick and write counters for probe logs, keyed like the tracker.
+--- @type table<any, { ticks: integer, writes: integer }>
+local stats = {}
 
---- Minimum seconds between probe lines for the same function+tag.
---- @type number
-local PROBE_INTERVAL = 1.0
+--- True once the spray hooks are registered (or registration was attempted).
+--- @type boolean
+local attached = false
 
---- Read the gameplay tag string of an InventoryItem.
---- @param item any UInventoryItem UObject
---- @return string|nil tag such as "Item.Equipment.Cleaner.Spray", or nil on failure
-local function itemTag(item)
-    local ok, tag = pcall(function()
-        return item.ItemId.TagName:ToString()
+--- True while an attach is queued, so spawn bursts don't queue many.
+--- @type boolean
+local attachQueued = false
+
+--- Log a probe line (only when config.probe is on).
+--- @param fmt string string.format pattern
+--- @param ... any format arguments
+--- @return nil
+local function probeLog(fmt, ...)
+    if settings and settings.probe then
+        Log.always("probe " .. fmt, ...)
+    end
+end
+
+--- Whether a value is a live UObject.
+--- @param obj any value to check
+--- @return boolean
+local function isValid(obj)
+    if type(obj) ~= "userdata" then
+        return false
+    end
+    local ok, valid = pcall(function()
+        return obj:IsValid()
     end)
-    if ok and type(tag) == "string" then
-        return tag
+    return ok and valid == true
+end
+
+--- Unwrap a hook's Context param to the spray actor.
+--- @param context any RemoteUnrealParam for self
+--- @return any|nil actor UObject, or nil when invalid
+local function unwrapActor(context)
+    local ok, actor = pcall(function()
+        return context:get()
+    end)
+    if ok and isValid(actor) then
+        return actor
     end
     return nil
 end
 
---- Read an InventoryItem's current (absolute) durability.
+--- Stable identity of one can actor for the lifetime of the actor.
+--- Uses the object address; falls back to the full object name.
+--- @param actor any spray actor UObject
+--- @return any|nil key, or nil when neither is readable
+local function canKey(actor)
+    local ok, addr = pcall(function()
+        return actor:GetAddress()
+    end)
+    if ok and addr ~= nil then
+        return addr
+    end
+    local okName, name = pcall(function()
+        return actor:GetFullName()
+    end)
+    if okName and type(name) == "string" then
+        return name
+    end
+    return nil
+end
+
+--- The InventoryItem behind a spray actor (its durability is the oil left).
+--- @param actor any spray actor UObject
+--- @return any|nil UInventoryItem, or nil when unavailable
+local function canItem(actor)
+    local ok, item = pcall(function()
+        return actor.inventoryItemRef
+    end)
+    if ok and isValid(item) then
+        return item
+    end
+    return nil
+end
+
+--- Read an InventoryItem's current durability.
 --- @param item any UInventoryItem UObject
 --- @return number|nil durability, or nil on failure
-local function itemDurability(item)
+local function readDurability(item)
     local ok, value = pcall(function()
         return item.Durability
     end)
@@ -68,161 +144,260 @@ local function itemDurability(item)
     return nil
 end
 
---- Unwrap the hook Context param to the InventoryItem UObject.
---- @param context any RemoteUnrealParam for self
---- @return any|nil item UObject, or nil when invalid
-local function unwrapItem(context)
-    local ok, item = pcall(function()
-        return context:get()
+--- Write an InventoryItem's durability field directly.
+--- @param item any UInventoryItem UObject
+--- @param value number new durability
+--- @return boolean written
+local function writeDurability(item, value)
+    local ok = pcall(function()
+        item.Durability = value
     end)
-    if ok and item ~= nil then
-        return item
-    end
-    return nil
-end
-
---- Probe mode: log a durability call, at most once per PROBE_INTERVAL per fn+tag.
---- Used during development to discover the spray's tag and drain path.
---- @param fnName string short function name
---- @param tag string|nil item gameplay tag
---- @param value number|nil the param value the game passed
---- @param current number|nil durability before the call
---- @return nil
-local function probeLog(fnName, tag, value, current)
-    local key = fnName .. "|" .. tostring(tag)
-    local now = os.clock()
-    local entry = probeSeen[key]
-    if entry and (now - entry.last) < PROBE_INTERVAL then
-        entry.suppressed = entry.suppressed + 1
-        return
-    end
-    local suppressed = entry and entry.suppressed or 0
-    probeSeen[key] = { last = now, suppressed = 0 }
-    Log.always("probe %s tag=%s value=%s durability=%s (+%d similar)",
-        fnName, tostring(tag), tostring(value), tostring(current), suppressed)
-end
-
---- Whether an item is the cleaning oil spray.
---- @param tag string|nil item gameplay tag
---- @return boolean
-local function isSpray(tag)
-    return tag ~= nil and settings ~= nil and tag == settings.sprayTag
-end
-
---- Shared pre-hook body for ChangeDurability / ChangeDurabilityByRatio.
---- Scales a negative first param for the spray; increments the inChange guard.
---- @param fnName string short function name for logs
---- @param context any RemoteUnrealParam for self
---- @param deltaParam any RemoteUnrealParam for the change amount
---- @return nil
-local function onChangePre(fnName, context, deltaParam)
-    inChange = inChange + 1
-    local item = unwrapItem(context)
-    if not item then
-        return
-    end
-    local tag = itemTag(item)
-    local okGet, delta = pcall(function()
-        return deltaParam:get()
-    end)
-    if settings.probe then
-        probeLog(fnName, tag, okGet and delta or nil, itemDurability(item))
-    end
-    if not okGet or type(delta) ~= "number" or not isSpray(tag) then
-        return
-    end
-    local scaled = Scaling.scaleDelta(delta, settings.durationMultiplier)
-    if scaled ~= delta then
-        pcall(function()
-            deltaParam:set(scaled)
-        end)
-    end
-end
-
---- Shared post-hook body for Change* functions: release the inChange guard.
---- @return nil
-local function onChangePost()
-    if inChange > 0 then
-        inChange = inChange - 1
-    end
-end
-
---- Pre-hook body for SetDurability: keep only 1/multiplier of a drop for the spray.
---- Skipped while inside a Change* call, which was already scaled.
---- @param context any RemoteUnrealParam for self
---- @param valueParam any RemoteUnrealParam for the new durability
---- @return nil
-local function onSetPre(context, valueParam)
-    local item = unwrapItem(context)
-    if not item then
-        return
-    end
-    local tag = itemTag(item)
-    local current = itemDurability(item)
-    local okGet, target = pcall(function()
-        return valueParam:get()
-    end)
-    if settings.probe then
-        probeLog("SetDurability", tag, okGet and target or nil, current)
-    end
-    if inChange > 0 or not okGet or type(target) ~= "number" or current == nil or not isSpray(tag) then
-        return
-    end
-    local scaled = Scaling.scaleSet(current, target, settings.durationMultiplier)
-    if scaled ~= target then
-        pcall(function()
-            valueParam:set(scaled)
-        end)
-    end
-end
-
---- RegisterHook a native function with pre and post callbacks, logging failure.
---- @param path string full /Script/ UFunction path
---- @param pre function pre callback
---- @param post function|nil post callback
---- @return boolean registered
-local function hook(path, pre, post)
-    local ok, err = pcall(function()
-        if post then
-            RegisterHook(path, pre, post)
-        else
-            RegisterHook(path, pre)
-        end
-    end)
-    if ok then
-        Log.debug("hooked %s", path)
-    else
-        Log.always("could not hook %s: %s", path, tostring(err))
-    end
     return ok
 end
 
---- Install all durability hooks. Call once at startup.
---- @param cfg { durationMultiplier: number, sprayTag: string, probe: boolean } merged config
---- @return integer count of hooks registered (0-3)
+--- Read an InventoryItem's gameplay tag (probe logs only).
+--- @param item any UInventoryItem UObject
+--- @return string tag, or "?" when unreadable
+local function itemTag(item)
+    local ok, tag = pcall(function()
+        return item.ItemId.TagName:ToString()
+    end)
+    if ok and type(tag) == "string" then
+        return tag
+    end
+    return "?"
+end
+
+--- Settle one can against its session and write back if a drop was scaled.
+--- @param key any can identity
+--- @param item any UInventoryItem of that can
+--- @return nil
+local function settleCan(key, item)
+    local current = readDurability(item)
+    local write = tracker:settle(key, current)
+    if write ~= nil and writeDurability(item, write) then
+        local s = stats[key]
+        if s then
+            s.writes = s.writes + 1
+        end
+    end
+end
+
+--- OnUsed post-hook: open a session for this can only.
+--- @param context any RemoteUnrealParam for the spray actor
+--- @return nil
+local function onUsed(context)
+    local actor = unwrapActor(context)
+    if not actor then
+        return
+    end
+    local key = canKey(actor)
+    local item = canItem(actor)
+    local durability = item and readDurability(item)
+    if key == nil or durability == nil then
+        Log.debug("OnUsed: could not read can (key=%s, durability=%s)", tostring(key), tostring(durability))
+        return
+    end
+    if not tracker:isActive(key) then
+        activeCount = activeCount + 1
+    end
+    tracker:start(key, durability)
+    stats[key] = { ticks = 0, writes = 0 }
+    probeLog("start can=%s tag=%s durability=%.4f", tostring(key), itemTag(item), durability)
+end
+
+--- Final settle and close this can's session. Shared by OnEndUsed and
+--- OnGripRelease (dropping a can mid-spray skips OnEndUsed).
+--- @param context any RemoteUnrealParam for the spray actor
+--- @param reason string what ended the session, for probe logs
+--- @return nil
+local function endSession(context, reason)
+    local actor = unwrapActor(context)
+    if not actor then
+        return
+    end
+    local key = canKey(actor)
+    if key == nil or not tracker:isActive(key) then
+        return
+    end
+    local item = canItem(actor)
+    if item then
+        settleCan(key, item)
+    end
+    local _, session = tracker:stop(key, nil)
+    activeCount = math.max(0, activeCount - 1)
+    local s = stats[key] or { ticks = 0, writes = 0 }
+    stats[key] = nil
+    if session then
+        local final = item and readDurability(item)
+        probeLog("end (%s) can=%s durability %.4f -> %s, refunded %.4f (%d ticks, %d writes)",
+            reason, tostring(key), session.start, final and string.format("%.4f", final) or "?",
+            session.refunded, s.ticks, s.writes)
+    end
+end
+
+--- OnEndUsed post-hook: the trigger was released.
+--- @param context any RemoteUnrealParam for the spray actor
+--- @return nil
+local function onEndUsed(context)
+    endSession(context, "OnEndUsed")
+end
+
+--- OnGripRelease post-hook: the can left the hand (the game stops spraying).
+--- Its params (controller, grip struct, bWasSocketed) are not read.
+--- @param context any RemoteUnrealParam for the spray actor
+--- @return nil
+local function onGripRelease(context)
+    endSession(context, "OnGripRelease")
+end
+
+--- ReceiveTick post-hook: settle a can that is being sprayed. Cheap no-op otherwise.
+--- @param context any RemoteUnrealParam for the spray actor
+--- @return nil
+local function onTick(context)
+    if activeCount == 0 then
+        return
+    end
+    local actor = unwrapActor(context)
+    if not actor then
+        return
+    end
+    local key = canKey(actor)
+    if key == nil or not tracker:isActive(key) then
+        return
+    end
+    local s = stats[key]
+    if s then
+        s.ticks = s.ticks + 1
+    end
+    local item = canItem(actor)
+    if item then
+        settleCan(key, item)
+    end
+end
+
+--- Callbacks by hooked function name.
+--- @type table<string, fun(context: any)>
+local CALLBACKS = {
+    OnUsed = onUsed,
+    OnEndUsed = onEndUsed,
+    OnGripRelease = onGripRelease,
+    ReceiveTick = onTick,
+}
+
+--- The "/Game/..." class path of a live object's class.
+--- @param obj any UObject
+--- @return string|nil class path, or nil when unreadable
+local function classPathOf(obj)
+    local ok, full = pcall(function()
+        return obj:GetClass():GetFullName()
+    end)
+    if not ok or type(full) ~= "string" then
+        return nil
+    end
+    return string.match(full, "%s(/.+)$")
+end
+
+--- Whether a class path names the spray class exactly (not a lookalike).
+--- @param path string|nil class path from classPathOf
+--- @return boolean
+local function isSprayClassPath(path)
+    return path ~= nil and string.sub(path, -(#SPRAY_CLASS + 1)) == "." .. SPRAY_CLASS
+end
+
+--- Register the spray hooks on a class path. Runs once.
+--- @param classPath string e.g. "/Game/.../BP_OilSpray.BP_OilSpray_C"
+--- @return nil
+local function attach(classPath)
+    if attached then
+        return
+    end
+    attached = true
+    local count = 0
+    for _, fn in ipairs(HOOKED_FUNCTIONS) do
+        local path = classPath .. ":" .. fn
+        local callback = CALLBACKS[fn]
+        local ok, err = pcall(function()
+            RegisterHook(path, function(context)
+                callback(context)
+            end)
+        end)
+        if ok then
+            count = count + 1
+            Log.debug("hooked %s", path)
+        else
+            Log.always("could not hook %s: %s", path, tostring(err))
+        end
+    end
+    Log.debug("spray hooks attached (%d/%d) on %s", count, #HOOKED_FUNCTIONS, classPath)
+end
+
+--- Queue attach on the game thread (outside the object-construction callback).
+--- @param classPath string spray class path
+--- @return nil
+local function queueAttach(classPath)
+    if attached or attachQueued then
+        return
+    end
+    attachQueued = true
+    ExecuteWithDelay(0, function()
+        ExecuteInGameThread(function()
+            attachQueued = false
+            attach(classPath)
+        end)
+    end)
+end
+
+--- Try to find an existing spray (hot reload, or a can already in the level).
+--- @return nil
+local function attachFromExisting()
+    ExecuteInGameThread(function()
+        if attached then
+            return
+        end
+        local ok, spray = pcall(FindFirstOf, SPRAY_CLASS)
+        if ok and isValid(spray) then
+            local path = classPathOf(spray)
+            if isSprayClassPath(path) then
+                attach(path)
+            end
+        end
+    end)
+end
+
+--- Install the spray tracking. Call once at startup. Hooks attach later, when
+--- the first spray object exists.
+--- @param cfg { durationMultiplier: number, probe: boolean } merged config
+--- @return boolean watching true if the spawn watcher is registered
 function SprayHooks.install(cfg)
     settings = {
         durationMultiplier = cfg.durationMultiplier,
-        sprayTag = cfg.sprayTag,
         probe = cfg.probe,
     }
-    local count = 0
-    if hook(FN_CHANGE, function(self, delta)
-        onChangePre("ChangeDurability", self, delta)
-    end, onChangePost) then
-        count = count + 1
+    tracker = SprayTracker.new(cfg.durationMultiplier)
+
+    local ok, err = pcall(function()
+        NotifyOnNewObject(BASE_ITEM_CLASS, function(obj)
+            if attached or attachQueued then
+                return
+            end
+            local path = classPathOf(obj)
+            if isSprayClassPath(path) then
+                queueAttach(path)
+            end
+        end)
+    end)
+    if not ok then
+        Log.always("could not watch for spray cans: %s", tostring(err))
     end
-    if hook(FN_CHANGE_RATIO, function(self, ratio)
-        onChangePre("ChangeDurabilityByRatio", self, ratio)
-    end, onChangePost) then
-        count = count + 1
-    end
-    if hook(FN_SET, function(self, value)
-        onSetPre(self, value)
-    end) then
-        count = count + 1
-    end
-    return count
+    attachFromExisting()
+    return ok
+end
+
+--- Whether the spray hooks have been registered.
+--- @return boolean
+function SprayHooks.isAttached()
+    return attached
 end
 
 return SprayHooks

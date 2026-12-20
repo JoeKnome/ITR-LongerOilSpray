@@ -15,8 +15,14 @@ Only the user can play (VR), so this is a hand-off loop.
 
 ## Probe-specific reading
 
-With `probe = true` the mod logs `probe <Function> tag=<tag> value=<v> durability=<d>` (rate-limited to once per second per function and tag, with a count of suppressed lines).
+With `probe = true` the mod logs one pair of lines per spray of one can:
 
-- The lines that appear only while spraying identify the spray's **tag** and **drain function**. Record both in `docs/design.md` (Open questions) and set `sprayTag` in `src/config.lua` if it differs.
-- Durability falling about 1/multiplier as fast as before means scaling works.
-- No lines from any function while spraying means the drain doesn't go through the native setters; see "Fallback" in `docs/design.md`.
+- `probe start can=<key> tag=<tag> durability=<d>` on that can's `OnUsed`
+- `probe end (<OnEndUsed|OnGripRelease>) can=<key> durability <start> -> <end>, refunded <r> (<ticks> ticks, <writes> writes)` on its `OnEndUsed`, or `OnGripRelease` if dropped mid-spray
+
+Reading them:
+
+- No `spray hooks attached` line: the class was never seen or registration failed. Look for `could not hook`.
+- `start` without `end`: neither `OnEndUsed` nor `OnGripRelease` fired; the session stays open. That's a bug.
+- `writes` > 0 and the can's drop about 1/multiplier of vanilla (vanilla: ~20% of a fresh can in ~5 s) means scaling works. Writes > 0 but a vanilla-speed drop means the direct `Durability` write doesn't stick.
+- Only the sprayed can's key should appear. Record findings under Probe results in `docs/design.md`.
