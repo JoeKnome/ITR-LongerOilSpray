@@ -1,0 +1,21 @@
+[heading]Overview[/heading]
+Longer Oil Spray makes the cleaning oil spray last longer. By default a can lasts [b]3 times[/b] as long. Nothing else changes.
+
+[heading]Features[/heading]
+[list]
+[*][b]Only the oil spray[/b] — every other item's durability is untouched.
+[*][b]Configurable[/b] — set [b]durationMultiplier[/b] in [b]LongerOilSpray\config.lua[/b] (1 = vanilla, up to 100).
+[*][b]No game files replaced[/b] — a small UE4SS Lua mod, so it works alongside item, loot and economy pak mods, including ones that edit DT_ItemInfos.
+[/list]
+
+[heading]Requirements[/heading]
+[list]
+[*]Into the Radius, game version 2.7
+[*][url=https://www.nexusmods.com/intotheradiusvr/mods/359]UE4SS For ITR1[/url]
+[/list]
+
+[heading]Installation[/heading]
+Install with Vortex, or copy the [b]LongerOilSpray[/b] folder into [b]IntoTheRadius\Content\Paks\LuaMods\[/b] and add [b]LongerOilSpray : 1[/b] to [b]mods.txt[/b] if that file exists.
+
+[heading]Source[/heading]
+[url=https://github.com/JoeKnome/ITR-LongerOilSpray]GitHub[/url] (MIT)

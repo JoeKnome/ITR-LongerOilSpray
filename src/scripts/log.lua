@@ -1,0 +1,57 @@
+--[[
+  Central LongerOilSpray logging.
+
+  Debug lines are gated by config.debugLogs (via Log.setEnabled). When disabled,
+  Log.debug is a no-op. The only always-on print in a shipped build is the load
+  confirmation in main.lua.
+]]
+
+local Log = {}
+
+--- Console prefix for every line this mod prints.
+--- @type string
+Log.PREFIX = "[LongerOilSpray] "
+
+--- When false, debug logging is a no-op.
+--- @type boolean
+local enabled = false
+
+--- Enable or disable debug logging for this session.
+--- Call once after ConfigStore.load() with config.debugLogs.
+--- @param on boolean|nil truthy enables logging
+--- @return nil
+function Log.setEnabled(on)
+    enabled = on and true or false
+end
+
+--- Whether debug logging is currently enabled.
+--- @return boolean
+function Log.isEnabled()
+    return enabled
+end
+
+--- Print a line unconditionally with the mod prefix and a trailing newline.
+--- Reserved for the load confirmation and hard errors the player must see.
+--- @param fmt string string.format pattern (without trailing newline)
+--- @param ... any format arguments
+--- @return nil
+function Log.always(fmt, ...)
+    local ok, msg = pcall(string.format, fmt, ...)
+    if not ok then
+        msg = "log format error: " .. tostring(msg)
+    end
+    print(Log.PREFIX .. msg .. "\n")
+end
+
+--- Print a debug line when logging is enabled. No-op (no formatting) when disabled.
+--- @param fmt string string.format pattern (without trailing newline)
+--- @param ... any format arguments
+--- @return nil
+function Log.debug(fmt, ...)
+    if not enabled then
+        return
+    end
+    Log.always(fmt, ...)
+end
+
+return Log

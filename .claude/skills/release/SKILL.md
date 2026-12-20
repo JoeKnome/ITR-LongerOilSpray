@@ -1,0 +1,34 @@
+---
+name: release
+description: Cut a Longer Oil Spray release - version bump, changelog, package, tag, GitHub release, Nexus upload. Use when the user asks to release, publish, ship, or upload to Nexus.
+disable-model-invocation: true
+---
+
+# Release
+
+Confirm the version number with the user before changing anything. Each step that reaches GitHub or Nexus needs the user's go-ahead.
+
+## Preflight
+
+1. On `main`, working tree clean, up to date with `origin/main`.
+2. `scripts\Test-Scaling.ps1` passes.
+3. The change has passed an in-game check (`in-game-check` skill) since the last release.
+
+## Steps
+
+1. Bump `src/scripts/version.lua` (semver: patch for fixes, minor for features or config keys, major for breaking config changes).
+2. In `CHANGELOG.md`, move `[Unreleased]` items under `## [X.Y.Z] - YYYY-MM-DD`.
+3. If the player-facing text changed, update `packaging/README.md` and `docs/nexus-description.txt` (Nexus BBCode; title "Longer Oil Spray").
+4. Run `scripts\Package.ps1` and confirm the zip lists `LongerOilSpray/config.lua` with `debugLogs = false` and `probe = false`.
+5. Commit `Release vX.Y.Z` and tag `vX.Y.Z`. Ask before pushing; then `git push origin main --tags`.
+6. Create the GitHub release (ask first): `gh release create vX.Y.Z --title "Longer Oil Spray X.Y.Z" --notes "<changelog section>"`. The `release` workflow attaches the zip and, when `NEXUS_FILE_ID` is set, uploads it to Nexus.
+7. Watch the run: `gh run watch` (or `gh run list --workflow release`). Report the result and the Nexus file link.
+
+## First release only
+
+The Nexus Upload API updates an existing mod page; it doesn't create one. For the first release:
+
+1. Build the zip (step 4) and give the user the path.
+2. The user creates the mod page on Nexus (game: Into the Radius VR, domain `intotheradiusvr`) and uploads the zip by hand, using `docs/nexus-description.txt`. Requirement to list: UE4SS For ITR1 (mod 359).
+3. Ask for the mod ID and file ID, then set them: `gh variable set NEXUS_MOD_ID`, `gh variable set NEXUS_FILE_ID`. The user sets the API key themselves with `gh secret set NEXUSMODS_API_KEY`. Never ask for the key in chat.
+4. Before the first automated upload, check the `Nexus-Mods/upload-action` README for its latest tag and input names and update `.github/workflows/release.yml`.
