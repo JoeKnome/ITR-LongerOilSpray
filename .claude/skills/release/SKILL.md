@@ -21,10 +21,11 @@ Confirm the version number with the user before changing anything. Each step tha
 3. If the player-facing text changed, update `packaging/README.md` and `docs/nexus-description.txt` (Nexus BBCode; title "Longer Oil Spray").
 4. Run `scripts\Package.ps1`. It fails if the zip would ship a `config.ini` or `config.lua` (the mod creates `config.ini` on first load; shipping one would overwrite player settings on update).
 5. Commit `Release vX.Y.Z` and tag `vX.Y.Z`. Ask before pushing; then `git push origin main --tags`.
-6. Create the GitHub release (ask first): `gh release create vX.Y.Z --title "Longer Oil Spray X.Y.Z" --notes "<changelog section>"`. The `release` workflow attaches the zip and, when `NEXUS_FILE_ID` is set, uploads it to Nexus.
+6. Create the GitHub release (ask first): `gh release create vX.Y.Z --title "Longer Oil Spray X.Y.Z" --notes "<changelog section>"`. The `release` workflow attaches the zip, uploads it to Nexus as a new version of file 8655033 (archiving the previous version and setting the page version), and posts the notes as the Nexus changelog, one entry per line with the `- ` bullets stripped.
+   Never re-run a release run whose Nexus upload step already logged "Mod file version created": it would upload the version twice. Fix the changelog by hand on Nexus instead (Manage > Documentation > Add changelog).
 7. Watch the run: `gh run watch` (or `gh run list --workflow release`). Report the result and the Nexus file link.
 
-## First release only
+## First release only (done for 1.0.0)
 
 The Nexus Upload API updates an existing mod page; it doesn't create one. For the first release:
 
