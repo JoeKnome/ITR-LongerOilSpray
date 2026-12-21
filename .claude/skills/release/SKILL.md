@@ -18,7 +18,7 @@ Confirm the version number with the user before changing anything. Each step tha
 
 1. Bump `src/scripts/version.lua` (semver: patch for fixes, minor for features or config keys, major for breaking config changes).
 2. In `CHANGELOG.md`, move `[Unreleased]` items under `## [X.Y.Z] - YYYY-MM-DD`.
-3. If the player-facing text changed, update `packaging/README.md` and `docs/nexus-description.txt` (Nexus BBCode; title "Longer Oil Spray").
+3. If the player-facing text changed, update `packaging/README.md` and `docs/nexus-description.txt` (Nexus BBCode; title "Longer Oil Spray"). Player-facing text, changelog entries included, follows the "Writing for end users" rule in the global `~/.claude/CLAUDE.md`: features and settings, no implementation detail or stipulations.
 4. Run `scripts\Package.ps1`. It fails if the zip would ship a `config.ini` or `config.lua` (the mod creates `config.ini` on first load; shipping one would overwrite player settings on update).
 5. Commit `Release vX.Y.Z` and tag `vX.Y.Z`. Ask before pushing; then `git push origin main --tags`.
 6. Create the GitHub release (ask first): `gh release create vX.Y.Z --title "Longer Oil Spray X.Y.Z" --notes "<changelog section>"`. The `release` workflow attaches the zip, uploads it to Nexus as a new version of file 8655033 (archiving the previous version and setting the page version), and posts the notes as the Nexus changelog, one entry per line with the `- ` bullets stripped.
