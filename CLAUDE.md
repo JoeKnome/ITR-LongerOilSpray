@@ -17,7 +17,7 @@ UE4SS Lua mod for **Into the Radius 1 (v2.7)** that makes the cleaning oil spray
 ## Layout
 
 - `src/scripts/*.lua` — shipped as `LongerOilSpray/Scripts/`. Entry point `main.lua`. Keep UE4SS-free logic in pure modules (like `scaling.lua`) so it can be tested outside the game.
-- `src/config.lua` — player config. The repo copy keeps `debugLogs = true` and `probe = true`; `Package.ps1` forces both false.
+- Player config is `config.ini`, written by the mod on first load (`config_store.lua`, default text in `ConfigStore.DEFAULT_TEXT`) and never shipped, so updates can't overwrite it. `dev/config.ini` (dev flags on) is what `Deploy.ps1` copies; `Deploy.ps1 -FreshConfig` tests the first-run path.
 - `types/` — UE4SS Lua type dumps of the game (junction to `..\_shared\types`, gitignored). Search here before guessing any class, field or function: `Grep` for `---@class ABP_OilSpray_C`, `function UInventoryItem:` and so on. `IntoTheRadius.lua` holds the native classes.
 - `ue4ss-shared/` — UE4SS API stubs for IntelliSense only.
 
@@ -26,7 +26,7 @@ UE4SS Lua mod for **Into the Radius 1 (v2.7)** that makes the cleaning oil spray
 - Never `require` anything from `types/` or `ue4ss-shared/` in mod code; they are IntelliSense only.
 - Never commit `types/`, `ue4ss-shared/`, `local.paths.psd1` or `dist/`.
 - Bump `src/scripts/version.lua` (semver) on every shippable change, and add a `CHANGELOG.md` entry.
-- The only always-on console line in a normal session is the load message from `main.lua`. Everything else goes through `Log.debug` (gated by `debugLogs`) or the probe.
+- The only always-on console lines in a normal session are the load message from `main.lua` and config warnings (`ConfigStore.logStatus`, for values the player must fix). Everything else goes through `Log.debug` (gated by `debugLogs`) or the probe.
 - Lua code style and documentation: see `.claude/rules/lua.md`. Git workflow: see `.claude/rules/git-workflow.md`.
 
 ## UE4SS 3.0.1 (ITR repack) gotchas

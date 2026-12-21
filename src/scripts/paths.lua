@@ -1,5 +1,5 @@
 --[[
-  Resolve the deployed mod root (<LuaMods>/LongerOilSpray) for reading config.lua.
+  Resolve the deployed mod root (<LuaMods>/LongerOilSpray) for config.ini.
 
   First choice: the directory of this script file (debug.getinfo), which does not
   depend on the process working directory. Fallback: the relative candidates
@@ -80,10 +80,10 @@ function Paths.modRoot()
     return cachedRoot
 end
 
---- Full path to the player-editable config.lua.
+--- Full path to the player-editable config.ini (created on first load).
 --- @return string
 function Paths.configFile()
-    return Paths.modRoot() .. "/config.lua"
+    return Paths.modRoot() .. "/config.ini"
 end
 
 return Paths

@@ -4,7 +4,7 @@ Longer Oil Spray makes the cleaning oil spray last longer. By default a can last
 [heading]Features[/heading]
 [list]
 [*][b]Only the oil spray[/b] — every other item's durability is untouched.
-[*][b]Configurable[/b] — set [b]durationMultiplier[/b] in [b]LongerOilSpray\config.lua[/b] (1 = vanilla, up to 100).
+[*][b]Configurable[/b] — set [b]durationMultiplier[/b] in [b]LongerOilSpray\config.ini[/b] (created on first launch, never overwritten by updates): any number, decimals included. 3 = default, 1 = vanilla, 0.5 = half as long (harder), 0 or negative = infinite.
 [*][b]No game files replaced[/b] — a small UE4SS Lua mod, so it works alongside item, loot and economy pak mods, including ones that edit DT_ItemInfos.
 [/list]
 

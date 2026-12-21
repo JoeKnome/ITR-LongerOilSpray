@@ -8,10 +8,10 @@
     README.md                 (packaging/README.md, player-facing)
     <ModName>/
       enabled.txt
-      config.lua              (debugLogs = false, probe = false)
       Scripts/*.lua
 
-  The repo config keeps dev flags on; only the packaged copy is flipped.
+  No config file is shipped: the mod writes config.ini with defaults on first
+  load, so updating the mod never overwrites the player's settings.
   Runs on Windows PowerShell 5.1 and on the GitHub windows-latest runner.
 
 .OUTPUTS
@@ -41,24 +41,7 @@ function Assert-PackageFile {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing required package file: $Path" }
 }
 
-<#
-.SYNOPSIS
-  Force a `key = true|false` line in config text to false.
-.PARAMETER Text
-  config.lua contents.
-.PARAMETER Key
-  Config key to flip.
-.OUTPUTS
-  [string] updated text.
-#>
-function Set-ConfigFlagFalse {
-    param([string] $Text, [string] $Key)
-    $pattern = '(?m)^(\s*' + [regex]::Escape($Key) + '\s*=\s*)(true|false)(\s*,?.*)$'
-    if ($Text -notmatch $pattern) { throw "config.lua is missing a $Key = true/false line" }
-    return [regex]::Replace($Text, $pattern, '${1}false${3}')
-}
-
-foreach ($f in @("enabled.txt", "config.lua")) { Assert-PackageFile (Join-Path $srcRoot $f) }
+Assert-PackageFile (Join-Path $srcRoot "enabled.txt")
 Assert-PackageFile (Join-Path $srcScripts "main.lua")
 Assert-PackageFile $readmeSrc
 
@@ -78,12 +61,6 @@ Copy-Item -LiteralPath $readmeSrc -Destination (Join-Path $stageRoot "README.md"
 Get-ChildItem -LiteralPath $srcScripts -Filter "*.lua" -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $modScripts $_.Name)
 }
-
-$configText = Get-Content -LiteralPath (Join-Path $srcRoot "config.lua") -Raw
-$configText = Set-ConfigFlagFalse -Text $configText -Key "debugLogs"
-$configText = Set-ConfigFlagFalse -Text $configText -Key "probe"
-$utf8NoBom = New-Object System.Text.UTF8Encoding $false
-[System.IO.File]::WriteAllText((Join-Path $modRoot "config.lua"), $configText, $utf8NoBom)
 
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 
@@ -109,8 +86,11 @@ Get-ChildItem -LiteralPath $distRoot -Filter "$modName-*.zip" -File |
 
 $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
 try { $entries = @($zip.Entries | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
-foreach ($need in @("README.md", "$modName/enabled.txt", "$modName/config.lua", "$modName/Scripts/main.lua", "$modName/Scripts/version.lua")) {
+foreach ($need in @("README.md", "$modName/enabled.txt", "$modName/Scripts/main.lua", "$modName/Scripts/version.lua", "$modName/Scripts/ini.lua")) {
     if ($entries -notcontains $need) { throw "Packaged zip is missing $need" }
+}
+foreach ($banned in @("$modName/config.ini", "$modName/config.lua")) {
+    if ($entries -contains $banned) { throw "Packaged zip must not ship $banned (it would overwrite player settings on update)" }
 }
 
 Write-Host "  entries: $($entries.Count)"

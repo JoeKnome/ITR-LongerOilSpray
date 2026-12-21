@@ -2,7 +2,8 @@
   Central LongerOilSpray logging.
 
   Debug lines are gated by config.debugLogs (via Log.setEnabled). When disabled,
-  Log.debug is a no-op. The only always-on print in a shipped build is the load
+  Log.debug is a no-op. The only always-on prints in a shipped build are config
+  warnings and the load
   confirmation in main.lua.
 ]]
 

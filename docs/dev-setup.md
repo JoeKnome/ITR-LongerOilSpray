@@ -5,7 +5,7 @@
 | Path | Role | In git? | In mod zip? |
 | --- | --- | --- | --- |
 | `src/scripts/` | Mod Lua source | yes | yes, as `LongerOilSpray/Scripts/` |
-| `src/config.lua` | Player config (dev flags on) | yes | yes, with `debugLogs`/`probe` forced false |
+| `dev/config.ini` | Dev config (`debugLogs`/`probe` on), copied by `Deploy.ps1` | yes | no (the mod writes the player's `config.ini` on first load) |
 | `src/enabled.txt` | UE4SS / Vortex Lua-mod marker | yes | yes |
 | `packaging/README.md` | Player README at zip root | yes | yes |
 | `scripts/*.ps1` | Deploy, package, setup, tests | yes | no |
@@ -31,6 +31,8 @@ To refresh dumps after a game or UE4SS update: in game, UE4SS GUI > Dumpers > Ge
 ```powershell
 .\scripts\Deploy.ps1
 ```
+
+`.\scripts\Deploy.ps1 -FreshConfig` deletes the game's `config.ini` instead, so the mod writes the player default on its next load.
 
 Then in game: UE4SS **Restart All Mods**, or enable hot reload in `UE4SS-settings.ini` and press **Ctrl+R**. Logs go to `UE4SS.log` next to `UE4SS.dll` (in `Content\Paks` for the ITR repack).
 

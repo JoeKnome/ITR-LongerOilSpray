@@ -5,8 +5,9 @@
   A session exists only for a can that is being sprayed right now: it starts on
   that can's OnUsed and ends on its OnEndUsed (or when it leaves the hand). Each
   session remembers the can's last settled durability. Any drop seen since then
-  is shrunk by the multiplier; rises (refills) pass through. Cans without a
-  session are never touched, whatever their type or tag.
+  is divided by the multiplier (shrunk above 1, grown below 1, removed when
+  infinite); rises (refills) pass through. Cans without a session are never
+  touched, whatever their type or tag.
 ]]
 
 local Scaling = require("scaling")
@@ -14,16 +15,16 @@ local Scaling = require("scaling")
 --- @class SpraySession
 --- @field start number durability when spraying began
 --- @field last number durability after the last settle (what we wrote or saw)
---- @field refunded number total durability given back this session
+--- @field adjusted number total durability added back this session (negative when the spray drains faster)
 
 --- @class SprayTracker
---- @field multiplier number sanitized duration multiplier (>= 1)
+--- @field multiplier number parsed duration multiplier (> 0, math.huge = infinite)
 --- @field sessions table<any, SpraySession> active sessions keyed by can identity
 local SprayTracker = {}
 SprayTracker.__index = SprayTracker
 
 --- Create a tracker with no active sessions.
---- @param multiplier number sanitized duration multiplier (>= 1)
+--- @param multiplier number parsed duration multiplier (> 0, math.huge = infinite)
 --- @return SprayTracker
 function SprayTracker.new(multiplier)
     return setmetatable({ multiplier = multiplier, sessions = {} }, SprayTracker)
@@ -34,7 +35,7 @@ end
 --- @param durability number the can's current durability
 --- @return nil
 function SprayTracker:start(key, durability)
-    self.sessions[key] = { start = durability, last = durability, refunded = 0 }
+    self.sessions[key] = { start = durability, last = durability, adjusted = 0 }
 end
 
 --- Whether a can currently has a spray session.
@@ -44,11 +45,11 @@ function SprayTracker:isActive(key)
     return self.sessions[key] ~= nil
 end
 
---- Settle a can's durability against its session: keep only 1/multiplier of any
+--- Settle a can's durability against its session: keep 1/multiplier of any
 --- drop since the last settle.
 --- @param key any identity of the can actor
 --- @param durability number the can's current durability
---- @return number|nil value to write back, or nil when no write is needed (no session, no drop)
+--- @return number|nil value to write back, or nil when no write is needed (no session, no drop, vanilla)
 function SprayTracker:settle(key, durability)
     local session = self.sessions[key]
     if session == nil or type(durability) ~= "number" then
@@ -57,7 +58,7 @@ function SprayTracker:settle(key, durability)
     local target = Scaling.scaleSet(session.last, durability, self.multiplier)
     session.last = target
     if target ~= durability then
-        session.refunded = session.refunded + (target - durability)
+        session.adjusted = session.adjusted + (target - durability)
         return target
     end
     return nil

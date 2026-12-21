@@ -4,11 +4,17 @@ Makes the cleaning oil spray in Into the Radius last longer. By default a can la
 
 ## Settings
 
-Edit `LongerOilSpray\config.lua`:
+The mod creates `LongerOilSpray\config.ini` the first time the game loads it. Updating the mod never overwrites this file. It contains one setting:
 
-- `durationMultiplier` — how many times longer a can lasts. `1` is vanilla, `2` is twice as long. Range 1–100.
+- `durationMultiplier` — how many times longer a can lasts. Any number works, decimals included:
+  - `3` — three times as long (the default, also used if the line is missing)
+  - `1` — vanilla
+  - `0.5` — half as long, for a harder game
+  - `0` or any negative number — infinite, the can never empties
 
-Restart the game after changing it.
+  If the value isn't a number, the mod uses `3` and prints a `[LongerOilSpray] WARNING` line in the UE4SS console.
+
+Open the file in any text editor (Notepad works), change only the number, save, and restart the game. To go back to the defaults, delete `config.ini`; the mod writes a fresh one on the next load.
 
 ## Requirements
 

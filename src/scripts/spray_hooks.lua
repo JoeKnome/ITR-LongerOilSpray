@@ -8,8 +8,9 @@
 
   Instead we hook the spray actor class BP_OilSpray_C:
     OnUsed      -> start a session for THIS can (keyed by actor identity)
-    ReceiveTick -> for a can with a session, give back (1 - 1/multiplier) of any
-                   durability drop since the last tick
+    ReceiveTick -> for a can with a session, rewrite durability so only
+                   1/multiplier of each drop since the last tick is kept
+                   (less above 1, more below 1, none when infinite)
     OnEndUsed   -> final settle, end the session (trigger released)
     OnGripRelease -> same, for a can dropped mid-spray (OnEndUsed doesn't fire)
   Only the can whose own OnUsed fired is adjusted. Other cans, even of the same
@@ -230,9 +231,9 @@ local function endSession(context, reason)
     stats[key] = nil
     if session then
         local final = item and readDurability(item)
-        probeLog("end (%s) can=%s durability %.4f -> %s, refunded %.4f (%d ticks, %d writes)",
+        probeLog("end (%s) can=%s durability %.4f -> %s, adjusted %+.4f (%d ticks, %d writes)",
             reason, tostring(key), session.start, final and string.format("%.4f", final) or "?",
-            session.refunded, s.ticks, s.writes)
+            session.adjusted, s.ticks, s.writes)
     end
 end
 

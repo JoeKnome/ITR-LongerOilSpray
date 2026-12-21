@@ -19,7 +19,7 @@ Confirm the version number with the user before changing anything. Each step tha
 1. Bump `src/scripts/version.lua` (semver: patch for fixes, minor for features or config keys, major for breaking config changes).
 2. In `CHANGELOG.md`, move `[Unreleased]` items under `## [X.Y.Z] - YYYY-MM-DD`.
 3. If the player-facing text changed, update `packaging/README.md` and `docs/nexus-description.txt` (Nexus BBCode; title "Longer Oil Spray").
-4. Run `scripts\Package.ps1` and confirm the zip lists `LongerOilSpray/config.lua` with `debugLogs = false` and `probe = false`.
+4. Run `scripts\Package.ps1`. It fails if the zip would ship a `config.ini` or `config.lua` (the mod creates `config.ini` on first load; shipping one would overwrite player settings on update).
 5. Commit `Release vX.Y.Z` and tag `vX.Y.Z`. Ask before pushing; then `git push origin main --tags`.
 6. Create the GitHub release (ask first): `gh release create vX.Y.Z --title "Longer Oil Spray X.Y.Z" --notes "<changelog section>"`. The `release` workflow attaches the zip and, when `NEXUS_FILE_ID` is set, uploads it to Nexus.
 7. Watch the run: `gh run watch` (or `gh run list --workflow release`). Report the result and the Nexus file link.

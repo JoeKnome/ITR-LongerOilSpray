@@ -41,6 +41,8 @@ Cans without a session are never written, even if they share the class or tag: a
 
 Blueprint UFunctions must be in memory before `RegisterHook`, so the hooks attach when the first `BP_OilSpray_C` object appears: `NotifyOnNewObject("/Script/IntoTheRadius.RadiusBaseItem")` checks each new item's class path, and a `FindFirstOf` at startup covers hot reload. The class path comes from the live object, not a guess.
 
+Multiplier (`scaling.lua`, v0.3.0): any positive number n keeps 1/n of each drop, so n < 1 drains faster. 0 or negative means infinite (stored as `math.huge`; drops are fully restored). Missing means 3; non-numeric (including an unquoted word, which the config sandbox reads as its own name) means 3 plus an always-on warning. Faster drain never writes below `MIN_REMAINING` (0.001), so the game's own next drain takes the can to 0 and runs its normal empty-can handling.
+
 Durability is written straight to the `UInventoryItem.Durability` field. `SetDurability` is avoided because it has the same `bSuccess` out param.
 
 ## Probe results
@@ -73,14 +75,31 @@ Durability is written straight to the `UInventoryItem.Durability` field. `SetDur
 | Other hand grabbed while spraying (spray stops), first hand released | `OnGripRelease` |
 | Passed to the other hand while spraying, both kept gripped | `OnGripRelease` at the hand-off; the spray stops there too (user check), so no `bIsHeld` check is needed |
 
+### 2026-12-20, v0.3.0, multiplier modes — passed
+
+- `0.1`: two fresh cans went 100 → 0 in 125 ticks each; the game emptied them from the 0.001 floor and handled them like vanilla empty cans (user check).
+- `0` (infinite): a can stayed at 100.0000 through 304 ticks of spraying.
+- `five` (bare word): always-on `WARNING: durationMultiplier = "five" is not a number; using the default 3x duration`, then 3x behavior.
+
+### 2026-12-20, v0.4.0, config.ini first run — passed
+
+- `Deploy.ps1 -FreshConfig`, then a mod restart: the mod wrote `config.ini` (default text, 558 bytes) and loaded at `3x duration` with no warnings.
+- Edited in Notepad to `durationMultiplier = 0` plus a misspelled `durationMultipler = 5` line: `WARNING: config.ini line 14: unknown setting "durationMultipler" (ignored; check the spelling)`, then `infinite spray`, and the bar didn't move while spraying (user check).
+
 ## Open questions
 
 None open. Re-run the drop test on each version that touches session handling.
 
 ### Probe procedure
 
-`config.lua` in the repo has `debugLogs = true` and `probe = true`. Deploy, load a save, spray one can for about 5 seconds, then read `UE4SS.log`. Look for `[LongerOilSpray] hooked .../BP_OilSpray_C:...` lines and a `probe start` / `probe end` pair per spray: they give the can, tag, durability before and after, refund total, tick count and write count.
+`dev/config.ini` (copied by `Deploy.ps1`) has `debugLogs = true` and `probe = true`. Deploy, load a save, spray one can for about 5 seconds, then read `UE4SS.log`. Look for `[LongerOilSpray] hooked .../BP_OilSpray_C:...` lines and a `probe start` / `probe end` pair per spray: they give the can, tag, durability before and after, refund total, tick count and write count.
 
 ## Packaging
 
-Same zip shape as LootMap: `README.md` + `LongerOilSpray/{enabled.txt, config.lua, Scripts/*.lua}`. The packaged `config.lua` forces `debugLogs = false` and `probe = false`.
+Zip: `README.md` + `LongerOilSpray/{enabled.txt, Scripts/*.lua}`. No config file is shipped (`Package.ps1` fails if one sneaks in).
+
+## Config file (v0.4.0)
+
+`config.ini`, flat `key = value`, chosen over Lua (one typo breaks the whole file, looks like code) and JSON (no comments, strict syntax, no parser in UE4SS 3.0.1). `ini.lua` is a small forgiving parser: `;`/`#` comments, inline comments after whitespace, BOM, CRLF, quotes, case-insensitive keys; a bad line is skipped and reported, never affecting other lines.
+
+The mod writes `config.ini` with the commented defaults when it's missing. Because the file isn't in the zip, Vortex or manual updates leave the player's value alone. Unknown setting names and unreadable lines get the same always-on warning as unusable values. `debugLogs` and `probe` are read if present but are not in the generated file.

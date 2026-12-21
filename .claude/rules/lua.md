@@ -22,7 +22,7 @@ Module-level public API (`function M.foo`) and module tables are documented the 
 --- Scale a durability change. Drops shrink by the multiplier; rises pass through.
 --- @param current number durability before the change
 --- @param target number durability the game moved to
---- @param multiplier number sanitized multiplier (>= 1)
+--- @param multiplier number parsed multiplier (> 0, math.huge = infinite)
 --- @return number adjusted value to set
 function Scaling.scaleSet(current, target, multiplier)
 ```
@@ -30,6 +30,6 @@ function Scaling.scaleSet(current, target, multiplier)
 ## Also
 
 - Bump `src/scripts/version.lua` on every shippable edit.
-- Console output goes through `Log.debug` (or `Log.always` for the load line and hard errors only).
+- Console output goes through `Log.debug` (or `Log.always` for the load line, config warnings and hard errors only).
 - Never `require` type dumps or `ue4ss-shared` stubs.
 - Put logic that doesn't touch UE4SS in a pure module and cover it in `scripts/Test-Scaling.ps1` (or a sibling test script).
