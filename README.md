@@ -4,9 +4,7 @@ A UE4SS Lua mod for **Into the Radius 1** that makes the cleaning oil spray last
 
 In-game mod folder name: **`LongerOilSpray`**.
 
-## Status
-
-Pre-release (v0.1.0). The hook approach is drafted but not yet verified in game. See [`docs/design.md`](docs/design.md).
+Download: [Nexus Mods](https://www.nexusmods.com/intotheradiusvr/mods/615) or [GitHub releases](https://github.com/JoeKnome/ITR-LongerOilSpray/releases). Player instructions: [`packaging/README.md`](packaging/README.md). How it works and what was tested in game: [`docs/design.md`](docs/design.md).
 
 ## Quick start (developers)
 

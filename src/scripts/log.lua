@@ -25,12 +25,6 @@ function Log.setEnabled(on)
     enabled = on and true or false
 end
 
---- Whether debug logging is currently enabled.
---- @return boolean
-function Log.isEnabled()
-    return enabled
-end
-
 --- Print a line unconditionally with the mod prefix and a trailing newline.
 --- Reserved for the load confirmation and hard errors the player must see.
 --- @param fmt string string.format pattern (without trailing newline)

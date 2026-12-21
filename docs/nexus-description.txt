@@ -1,21 +1,45 @@
-[heading]Overview[/heading]
-Longer Oil Spray makes the cleaning oil spray last longer. By default a can lasts [b]3 times[/b] as long. Nothing else changes.
+[size=5][b]Overview[/b][/size]
+Longer Oil Spray makes the cleaning oil spray last longer. By default a can lasts [b]3 times[/b] as long. Nothing else in the game changes.
 
-[heading]Features[/heading]
+[size=5][b]Features[/b][/size]
 [list]
-[*][b]Only the oil spray[/b] — every other item's durability is untouched.
-[*][b]Configurable[/b] — set [b]durationMultiplier[/b] in [b]LongerOilSpray\config.ini[/b] (created on first launch, never overwritten by updates): any number, decimals included. 3 = default, 1 = vanilla, 0.5 = half as long (harder), 0 or negative = infinite.
-[*][b]No game files replaced[/b] — a small UE4SS Lua mod, so it works alongside item, loot and economy pak mods, including ones that edit DT_ItemInfos.
+[*][b]Only the can you're spraying[/b]: the mod adjusts a can only while you hold its trigger. Other cans, and every other item's durability, are never touched.
+[*][b]Configurable[/b]: pick any multiplier, decimals included. Make cans last longer, make them run out faster for a harder game, or make them infinite.
+[*][b]Settings survive updates[/b]: the config file is created on first launch and updating the mod never overwrites it.
+[*][b]No game files replaced[/b]: a small UE4SS Lua mod, with no pak and no data table edits.
 [/list]
 
-[heading]Requirements[/heading]
+[size=5][b]Settings[/b][/size]
+After the first launch with the mod installed, open [b]LongerOilSpray\config.ini[/b] (in [b]IntoTheRadius\Content\Paks\LuaMods\[/b]) in Notepad, change the number and restart the game.
+[list]
+[*][b]durationMultiplier = 3[/b]: three times as long (default)
+[*][b]1[/b]: vanilla
+[*][b]0.5[/b]: half as long (harder)
+[*][b]0[/b] or any negative number: infinite, the can never empties
+[/list]
+If the value isn't a number, the mod uses 3 and prints a [b][LongerOilSpray] WARNING[/b] line in the UE4SS console. To restore the defaults, delete config.ini and the mod writes a fresh one on the next launch.
+
+[size=5][b]Compatibility[/b][/size]
+Most item tweaks in Into the Radius are pak mods that override [b]DT_ItemInfos[/b], the single data table holding every item's stats. Two mods that each replace that table conflict, and only one of them wins. Longer Oil Spray doesn't edit DT_ItemInfos or any other game file. It changes the spray's drain while the game runs, so there are [b]no known conflicts[/b].
+[list]
+[*]Works with item, loot, economy and overhaul pak mods, including ones that edit DT_ItemInfos.
+[*]Mods that change the spray's capacity stack with this one: a can that holds 5 times as much and lasts 3 times as long lasts 15 times as long in total.
+[*]Safe to add to or remove from an existing save. Cans keep whatever oil they have left.
+[/list]
+
+[size=5][b]Requirements[/b][/size]
 [list]
 [*]Into the Radius, game version 2.7
 [*][url=https://www.nexusmods.com/intotheradiusvr/mods/359]UE4SS For ITR1[/url]
 [/list]
 
-[heading]Installation[/heading]
-Install with Vortex, or copy the [b]LongerOilSpray[/b] folder into [b]IntoTheRadius\Content\Paks\LuaMods\[/b] and add [b]LongerOilSpray : 1[/b] to [b]mods.txt[/b] if that file exists.
+[size=5][b]Installation[/b][/size]
+[b]Vortex:[/b] install UE4SS For ITR1, then install this mod and deploy.
+[b]Manual:[/b] copy the [b]LongerOilSpray[/b] folder into [b]IntoTheRadius\Content\Paks\LuaMods\[/b]. If [b]LuaMods\mods.txt[/b] exists, add the line [b]LongerOilSpray : 1[/b].
+On launch, the UE4SS console shows [b][LongerOilSpray] Longer Oil Spray v1.0.0 loaded (3x duration)[/b].
 
-[heading]Source[/heading]
-[url=https://github.com/JoeKnome/ITR-LongerOilSpray]GitHub[/url] (MIT)
+[size=5][b]Uninstall[/b][/size]
+Remove the mod in Vortex, or delete the [b]LongerOilSpray[/b] folder and its mods.txt line.
+
+[size=5][b]Source[/b][/size]
+[url=https://github.com/JoeKnome/ITR-LongerOilSpray]GitHub[/url] (MIT license)

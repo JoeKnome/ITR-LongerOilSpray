@@ -395,10 +395,4 @@ function SprayHooks.install(cfg)
     return ok
 end
 
---- Whether the spray hooks have been registered.
---- @return boolean
-function SprayHooks.isAttached()
-    return attached
-end
-
 return SprayHooks
