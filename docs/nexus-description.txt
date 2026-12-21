@@ -44,4 +44,5 @@ Remove the mod in Vortex, or delete the [b]LongerOilSpray[/b] folder and its mod
 [size=5][b]My Other Mods[/b][/size]
 [list]
 [*][url=https://www.nexusmods.com/intotheradiusvr/mods/614]LootMap[/url]
+[*][url=https://www.nexusmods.com/intotheradiusvr/mods/616]Fine Detail View[/url]
 [/list]

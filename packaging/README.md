@@ -43,3 +43,4 @@ Delete the `LongerOilSpray` folder and its `mods.txt` line. Your cans keep whate
 ## My other mods
 
 - [LootMap](https://www.nexusmods.com/intotheradiusvr/mods/614)
+- [Fine Detail View](https://www.nexusmods.com/intotheradiusvr/mods/616)
