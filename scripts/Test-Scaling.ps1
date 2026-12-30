@@ -210,6 +210,52 @@ cfg = loadText("durationMultiplier 5\n")
 eq(cfg.durationMultiplier, 3, "malformed line -> default")
 assert(warned(cfg, "line 1"), "malformed line warns with its line number")
 
+-- A player setting that an existing file lacks is added; the rest stays as it was.
+local function onDisk()
+  local h = assert(io.open([[$cfgPath]], "rb"))
+  local t = h:read("a")
+  h:close()
+  return t
+end
+local OLD = "; my notes\r\ndebugLogs = true\r\n"
+cfg = loadText(OLD)
+assert(table.concat(cfg.added or {}, ",") == "durationMultiplier", "missing setting is added")
+assert(#cfg.warnings == 0 and cfg.debugLogs, "adding is not a warning, other values kept")
+eq(cfg.durationMultiplier, 3, "added at its default")
+local upgraded = onDisk()
+assert(upgraded:sub(1, #OLD) == OLD, "existing text untouched")
+assert(upgraded:find("\r\n\r\n; durationMultiplier:", 1, true), "added with its comment")
+assert(upgraded:sub(-26) == "\r\ndurationMultiplier = 3\r\n", "setting line at the end")
+assert(not upgraded:gsub("\r\n", ""):find("[\r\n]"), "one kind of line ending")
+assert(not upgraded:find("probe", 1, true), "dev flag not added")
+cfg = C.load()
+assert(#cfg.added == 0 and #cfg.warnings == 0 and onDisk() == upgraded, "second load changes nothing")
+loadText("durationMultiplier = 0.25\n")
+assert(onDisk() == "durationMultiplier = 0.25\n", "complete file left alone")
+
+cfg = loadText("")
+assert(#cfg.added == 1 and #C.load().warnings == 0, "empty file gets the setting and reads back clean")
+cfg = loadText("; durationMultiplier = 5\n")
+assert(#cfg.added == 1, "a commented-out setting is missing")
+cfg = loadText("durationMultiplier 5\n")
+assert(#cfg.added == 0 and onDisk() == "durationMultiplier 5\n", "a setting on an unreadable line is not added")
+cfg = loadText("DURATIONMULTIPLIER = 5")
+assert(#cfg.added == 0 and onDisk() == "DURATIONMULTIPLIER = 5", "any letter case counts as present")
+loadText("; mine\ndebugLogs = true")
+assert(onDisk():find("; mine\ndebugLogs = true\n\n; durationMultiplier", 1, true) == 1, "no newline at the end, LF file")
+local utf16 = "\255\254g\0r\0i\0p\0"
+loadText(utf16)
+assert(onDisk() == utf16, "UTF-16 file left alone")
+-- Read-only file: defaults, no error, no warning.
+local realOpen = io.open
+io.open = function(path, mode)
+  if mode == "ab" then return nil, "Permission denied" end
+  return realOpen(path, mode)
+end
+cfg = loadText("debugLogs = true\n")
+io.open = realOpen
+assert(cfg.debugLogs and #cfg.added == 0 and #cfg.warnings == 0, "read-only file")
+
 os.remove([[$cfgPath]])
 print("PASS: scaling + spray_tracker + ini + config_store")
 "@ | Set-Content -Path $testFile -Encoding ASCII

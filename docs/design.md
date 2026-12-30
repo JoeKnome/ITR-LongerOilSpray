@@ -86,6 +86,10 @@ Durability is written straight to the `UInventoryItem.Durability` field. `SetDur
 - `Deploy.ps1 -FreshConfig`, then a mod restart: the mod wrote `config.ini` (default text, 558 bytes) and loaded at `3x duration` with no warnings.
 - Edited in Notepad to `durationMultiplier = 0` plus a misspelled `durationMultipler = 5` line: `WARNING: config.ini line 14: unknown setting "durationMultipler" (ignored; check the spelling)`, then `infinite spray`, and the bar didn't move while spraying (user check).
 
+### 2026-12-30, v1.0.1, missing setting added back — passed
+
+- Deleted the `durationMultiplier` line from an existing `config.ini` and started the game: the setting was appended with its comment at `3`, and every other line was unchanged (file compared with a backup; user check).
+
 ## Open questions
 
 None open. Re-run the drop test on each version that touches session handling.
@@ -102,4 +106,4 @@ Zip: `README.md` + `LongerOilSpray/{enabled.txt, Scripts/*.lua}`. No config file
 
 `config.ini`, flat `key = value`, chosen over Lua (one typo breaks the whole file, looks like code) and JSON (no comments, strict syntax, no parser in UE4SS 3.0.1). `ini.lua` is a small forgiving parser: `;`/`#` comments, inline comments after whitespace, BOM, CRLF, quotes, case-insensitive keys; a bad line is skipped and reported, never affecting other lines.
 
-The mod writes `config.ini` with the commented defaults when it's missing. Because the file isn't in the zip, Vortex or manual updates leave the player's value alone. Unknown setting names and unreadable lines get the same always-on warning as unusable values. `debugLogs` and `probe` are read if present but are not in the generated file.
+The mod writes `config.ini` with the commented defaults when it's missing. Because the file isn't in the zip, Vortex or manual updates leave the player's value alone. A player setting that an existing file lacks is appended with its comment at its default (v1.0.1); nothing the player wrote is changed, and a file saved as UTF-16 or read-only is left as it is. Unknown setting names and unreadable lines get the same always-on warning as unusable values. `debugLogs` and `probe` are read if present but are not in the generated file.
