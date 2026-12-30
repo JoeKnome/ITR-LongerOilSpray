@@ -4,6 +4,8 @@ All notable changes to Longer Oil Spray. Versions follow semver and match `src/s
 
 ## [Unreleased]
 
+- If your config.ini is missing a setting, it's added automatically. Your own values stay as they are.
+
 ## [1.0.0] - 2026-12-20
 
 - First release. Cleaning oil spray cans last 3 times as long by default.
