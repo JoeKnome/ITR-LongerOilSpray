@@ -86,6 +86,10 @@ Durability is written straight to the `UInventoryItem.Durability` field. `SetDur
 - `Deploy.ps1 -FreshConfig`, then a mod restart: the mod wrote `config.ini` (default text, 558 bytes) and loaded at `3x duration` with no warnings.
 - Edited in Notepad to `durationMultiplier = 0` plus a misspelled `durationMultipler = 5` line: `WARNING: config.ini line 14: unknown setting "durationMultipler" (ignored; check the spelling)`, then `infinite spray`, and the bar didn't move while spraying (user check).
 
+### 2026-12-30, v1.0.1, missing setting added back — passed
+
+- Deleted the `durationMultiplier` line from an existing `config.ini` and started the game: the setting was appended with its comment at `3`, and every other line was unchanged (file compared with a backup; user check).
+
 ## Open questions
 
 None open. Re-run the drop test on each version that touches session handling.
